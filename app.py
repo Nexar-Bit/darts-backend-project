@@ -63,6 +63,15 @@ DELETE_ORIGINAL_AFTER_TRANSCODE = True  # set False if you want to keep original
 async def lifespan(app: FastAPI):
     # Startup
     db_init()
+    
+    # Verify critical dependencies
+    try:
+        import imageio_ffmpeg
+        print(f"✓ imageio-ffmpeg is installed (version: {imageio_ffmpeg.__version__ if hasattr(imageio_ffmpeg, '__version__') else 'unknown'})")
+    except ImportError:
+        print("⚠ WARNING: imageio-ffmpeg is not installed. Video duration validation will fail.")
+        print("   Install it with: pip install imageio-ffmpeg")
+    
     yield
     # Shutdown (if needed)
 
@@ -123,8 +132,13 @@ def get_video_duration_seconds(path: Path) -> float:
     """
     try:
         import imageio_ffmpeg
+    except ImportError:
+        raise RuntimeError(
+            "imageio-ffmpeg is required to validate duration. "
+            "Please install it with: pip install imageio-ffmpeg"
+        )
     except Exception as e:
-        raise RuntimeError("imageio-ffmpeg is required to validate duration") from e
+        raise RuntimeError(f"imageio-ffmpeg is required to validate duration: {e}") from e
 
     ffmpeg_exe = Path(imageio_ffmpeg.get_ffmpeg_exe())
     ffprobe_exe = ffmpeg_exe.with_name("ffprobe.exe" if ffmpeg_exe.name.endswith(".exe") else "ffprobe")
